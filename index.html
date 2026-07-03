@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>일본 도도부현 마스터</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  
+  <!-- Babel for JSX compilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    @keyframes shake { 
+      0%, 100% { transform: translateX(0) translateY(0); } 
+      25% { transform: translateX(-4px) translateY(0) rotate(-2deg); } 
+      75% { transform: translateX(4px) translateY(0) rotate(2deg); } 
+    }
+    .animate-shake { animation: shake 0.3s ease-in-out; }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { 
+      from { opacity: 0; transform: translateY(10px) } 
+      to { opacity: 1; transform: translateY(0) } 
+    }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    
+    /* 3D SVG 퍼즐 조각 애니메이션 */
+    .puzzle-group {
+      cursor: pointer;
+    }
+    .puzzle-top, .puzzle-text {
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s ease;
+    }
+    /* 타겟팅(배치 가능) 상태일 때 살짝 떠오름 */
+    .puzzle-group.targetable:hover .puzzle-top,
+    .puzzle-group.targetable:hover .puzzle-text {
+      transform: translateY(-3px);
+      filter: brightness(1.1);
+    }
+    /* 마우스 클릭 시 퍼즐이 눌리는 물리 효과 */
+    .puzzle-group:active .puzzle-top,
+    .puzzle-group:active .puzzle-text {
+      transform: translateY(6px);
+      transition: transform 0.05s ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- 아이콘 컴포넌트 ---
+    const IconWrapper = ({ size = 24, className = "", children }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        {children}
+      </svg>
+    );
+
+    const MapIcon = (props) => <IconWrapper {...props}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></IconWrapper>;
+    const BookOpen = (props) => <IconWrapper {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></IconWrapper>;
+    const CheckCircle = (props) => <IconWrapper {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></IconWrapper>;
+    const Info = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></IconWrapper>;
+    const X = (props) => <IconWrapper {...props}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></IconWrapper>;
+    const Save = (props) => <IconWrapper {...props}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></IconWrapper>;
+    const Edit3 = (props) => <IconWrapper {...props}><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></IconWrapper>;
+    const Award = (props) => <IconWrapper {...props}><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></IconWrapper>;
+    const ExternalLink = (props) => <IconWrapper {...props}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></IconWrapper>;
+
+    const KANJI_NAMES = ["北海道", "青森", "岩手", "宮城", "秋田", "山形", "福島", "茨城", "栃木", "群馬", "埼玉", "千葉", "東京", "神奈川", "新潟", "富山", "石川", "福井", "山梨", "長野", "岐阜", "静岡", "愛知", "三重", "滋賀", "京都", "大阪", "兵庫", "奈良", "和歌山", "鳥取", "島根", "岡山", "広島", "山口", "徳島", "香川", "愛媛", "高知", "福岡", "佐賀", "長崎", "熊本", "大分", "宮崎", "鹿児島", "沖縄"];
+
+    // --- 47 도도부현 데이터 ---
+    const PREFECTURES = KANJI_NAMES.map((kanji, idx) => {
+      const baseData = [
+        { kr: '홋카이도', hi: 'ほっかいどう', region: '홋카이도', tourist: '삿포로 눈축제, 오타루 운하', history: '고료카쿠', spec: '유바리 멜론, 털게', food: '징기스칸, 미소 라멘', url: 'https://www.visit-hokkaido.jp/' },
+        { kr: '아오모리', hi: 'あおもり', region: '도호쿠', tourist: '오이라세 계류, 히로사키 공원', history: '산나이마루야마 유적', spec: '사과', food: '노케동', url: 'https://aomori-tourism.com/' },
+        { kr: '이와테', hi: 'いわて', region: '도호쿠', tourist: '류센도 동굴', history: '주손지', spec: '남부 철기', food: '완코 소바', url: 'https://iwatetabi.jp/' },
+        { kr: '미야기', hi: 'みやぎ', region: '도호쿠', tourist: '마쓰시마', history: '즈이호덴, 센다이 성터', spec: '고케시', food: '규탄', url: 'https://visitmiyagi.com/' },
+        { kr: '아키타', hi: 'あきた', region: '도호쿠', tourist: '다자와 호수, 뉴토 온천', history: '가쿠노다테 무가 저택', spec: '아키타견, 삼나무 공예', food: '키리탄포 나베', url: 'https://akitafan.com/' },
+        { kr: '야마가타', hi: 'やまがた', region: '도호쿠', tourist: '자오 온천', history: '야마데라, 요네자와 우에스기 신사', spec: '체리', food: '이모니', url: 'https://yamagatakanko.com/' },
+        { kr: '후쿠시마', hi: 'ふくしま', region: '도호쿠', tourist: '이나와시로 호수', history: '오우치주쿠, 츠루가 성', spec: '복숭아, 아카베코', food: '기타카타 라멘', url: 'https://www.tif.ne.jp/' },
+        { kr: '이바라키', hi: 'いばらき', region: '간토', tourist: '국영 히타치 해변 공원', history: '가이라쿠엔', spec: '낫토', food: '아구 나베', url: 'https://ibarakiguide.jp/' },
+        { kr: '도치기', hi: 'とちぎ', region: '간토', tourist: '게곤 폭포', history: '닛코 동조궁, 닛코 린노지', spec: '도치오토메 딸기', food: '우츠노미야 교자', url: 'https://www.tochigiji.or.jp/' },
+        { kr: '군마', hi: 'ぐんま', region: '간토', tourist: '구사쓰 온천, 이카호 온천', history: '도미오카 제사장', spec: '다루마', food: '미즈사와 우동', url: 'https://gunma-dc.net/' },
+        { kr: '사이타마', hi: 'さいたま', region: '간토', tourist: '가와고에', history: '히카와 신사', spec: '분재', food: '우라와 장어 구이', url: 'https://chocotabi-saitama.jp/' },
+        { kr: '지바', hi: 'ちば', region: '간토', tourist: '도쿄 디즈니 리조트', history: '나리타산 신쇼지', spec: '땅콩', food: '나메로', url: 'https://maruchiba.jp/' },
+        { kr: '도쿄', hi: 'とうきょう', region: '간토', tourist: '도쿄 타워, 스카이트리, 아사쿠사', history: '에도 성터', spec: '에도 키리코', food: '몬자야키, 에도마에 스시', url: 'https://www.gotokyo.org/kr/' },
+        { kr: '가나가와', hi: 'かながわ', region: '간토', tourist: '요코하마 미나토미라이, 하코네', history: '가마쿠라 대불', spec: '가마쿠라보리', food: '요코하마 차이나타운', url: 'https://www.kanagawa-kankou.or.jp/' },
+        { kr: '니가타', hi: 'にいがた', region: '주부', tourist: '에치고유자와 온천', history: '사도 금광', spec: '고시히카리, 니혼슈', food: '놋페', url: 'https://niigata-kankou.or.jp/' },
+        { kr: '도야마', hi: 'とやま', region: '주부', tourist: '다테야마 구로베 알펜루트', history: '즈이류지', spec: '구리 공예', food: '도야마 블랙 라멘', url: 'https://www.info-toyama.com/' },
+        { kr: '이시카와', hi: 'いしかわ', region: '주부', tourist: '겐로쿠엔', history: '가나자와 성', spec: '가나자와 금박, 구타니야키', food: '카이센동', url: 'https://www.ishikawa-kanko.jp/' },
+        { kr: '후쿠이', hi: 'ふくい', region: '주부', tourist: '도진보, 공룡 박물관', history: '에이헤이지', spec: '와카사 칠기', food: '에치젠 가니', url: 'https://www.fuku-e.com/' },
+        { kr: '야마나시', hi: 'やまなし', region: '주부', tourist: '후지산, 가와구치코', history: '다케다 신사', spec: '포도, 와인', food: '호우토우', url: 'https://www.yamanashi-kankou.jp/' },
+        { kr: '나가노', hi: 'ながの', region: '주부', tourist: '가루이자와', history: '마쓰모토 성, 젠코지', spec: '신슈 사과', food: '신슈 소바', url: 'https://www.go-nagano.net/' },
+        { kr: '기후', hi: 'ぎふ', region: '주부', tourist: '시라카와고 합장촌', history: '기후 성', spec: '미노야키', food: '히다 규', url: 'https://www.kankou-gifu.jp/' },
+        { kr: '시즈오카', hi: 'しずおか', region: '주부', tourist: '이즈 반도', history: '구노잔 동조궁', spec: '녹차, 장어', food: '시즈오카 오뎅', url: 'https://shizuoka-guide.com/korean/' },
+        { kr: '아이치', hi: 'あいち', region: '주부', tourist: '지브리 파크', history: '나고야 성, 이누야마 성', spec: '세토야키', food: '히츠마부시, 미소 카츠', url: 'https://www.aichi-now.jp/ko/' },
+        { kr: '미에', hi: 'みえ', region: '간사이', tourist: '나가시마 스파랜드', history: '이세 신궁', spec: '진주', food: '마쓰사카 규', url: 'https://www.kankomie.or.jp/' },
+        { kr: '시가', hi: 'しが', region: '간사이', tourist: '비와코', history: '히코네 성', spec: '시가라키야키', food: '오미 규', url: 'https://www.biwako-visitors.jp/' },
+        { kr: '교토', hi: 'きょうと', region: '간사이', tourist: '아라시야마', history: '기요미즈데라, 금각사, 은각사', spec: '니시진오리', food: '유도후, 말차 디저트', url: 'https://kyoto.travel/ko/' },
+        { kr: '오사카', hi: 'おおさか', region: '간사이', tourist: '도톤보리, 유니버설 스튜디오 재팬', history: '오사카 성', spec: '사카이 칼', food: '타코야키, 오코노미야키', url: 'https://osaka-info.jp/ko/' },
+        { kr: '효고', hi: 'ひょうご', region: '간사이', tourist: '고베 야경, 아리마 온천', history: '히메지 성', spec: '단바 밤', food: '고베 규, 아카시야키', url: 'https://www.hyogo-tourism.jp/' },
+        { kr: '나라', hi: 'なら', region: '간사이', tourist: '나라 공원', history: '도다이지, 호류지', spec: '먹, 붓', food: '카키노하즈시', url: 'https://yamatoji.nara-kanko.jp/' },
+        { kr: '와카야마', hi: 'わかやま', region: '간사이', tourist: '시라하마, 나치 폭포', history: '고야산, 구마노 고도', spec: '매실', food: '와카야마 라멘', url: 'https://kr.visitwakayama.jp/' },
+        { kr: '돗토리', hi: 'とっとり', region: '주고쿠', tourist: '돗토리 사구', history: '미토쿠산 산부츠지', spec: '니주세이키 배', food: '마츠바 가니', url: 'https://www.tottori-guide.jp/' },
+        { kr: '시마네', hi: 'しまね', region: '주고쿠', tourist: '이즈모타이샤', history: '이와미 은광', spec: '이즈모 소바', food: '재첩국', url: 'https://www.kankou-shimane.com/' },
+        { kr: '오카야마', hi: 'おかやま', region: '주고쿠', tourist: '구라시키 미관지구', history: '오카야마 성, 고라쿠엔', spec: '비젠야키, 복숭아', food: '마마카리 스시', url: 'https://www.okayama-kanko.jp/' },
+        { kr: '히로시마', hi: 'ひろしま', region: '주고쿠', tourist: '평화기념공원', history: '이츠쿠시마 신사, 원폭 돔', spec: '구마노 붓', food: '히로시마 오코노미야키, 굴', url: 'https://www.dive-hiroshima.com/kr/' },
+        { kr: '야마구치', hi: 'やまぐち', region: '주고쿠', tourist: '아키요시다이, 츠노시마 대교', history: '루리코지 5중탑', spec: '하기야키', food: '복어 요리', url: 'https://yamaguchi-tourism.jp/' },
+        { kr: '도쿠시마', hi: 'とくしま', region: '시코쿠', tourist: '나루토 소용돌이', history: '아와오도리 회관', spec: '아이조메', food: '도쿠시마 라멘', url: 'https://www.awanavi.jp/' },
+        { kr: '가가와', hi: 'かがわ', region: '시코쿠', tourist: '쇼도시마, 리츠린 공원', history: '고토히라구', spec: '마루가메 부채', food: '사누키 우동', url: 'https://www.my-kagawa.jp/ko/' },
+        { kr: '에히메', hi: 'えひめ', region: '시코쿠', tourist: '도고 온천', history: '마쓰야마 성', spec: '이마바리 수건, 귤', food: '타이메시', url: 'https://www.visitehimejapan.com/ko' },
+        { kr: '고치', hi: 'こうち', region: '시코쿠', tourist: '시만토 강', history: '고치 성', spec: '산호 공예', food: '가다랑어 타타키', url: 'https://visitkochijapan.com/ko' },
+        { kr: '후쿠오카', hi: 'ふくおか', region: '규슈/오키나와', tourist: '캐널시티', history: '다자이후 텐만구, 후쿠오카 성터', spec: '하카타 인형', food: '하카타 돈코츠 라멘, 모츠나베', url: 'https://www.crossroadfukuoka.jp/kr/' },
+        { kr: '사가', hi: 'さが', region: '규슈/오키나와', tourist: '요시노가리 역사공원', history: '요시노가리 유적', spec: '이마리야키', food: '사가 규, 오징어 활어회', url: 'https://www.asobo-saga.jp/' },
+        { kr: '나가사키', hi: 'ながさき', region: '규슈/오키나와', tourist: '하우스텐보스, 구라바엔', history: '평화공원, 데지마', spec: '비드로', food: '나가사키 짬뽕, 카스텔라', url: 'https://www.discover-nagasaki.com/ko' },
+        { kr: '구마모토', hi: 'くまもと', region: '규슈/오키나와', tourist: '아소산, 구로카와 온천', history: '구마모토 성', spec: '히고 상감', food: '바사시', url: 'https://kumamoto.guide/ko/' },
+        { kr: '오이타', hi: 'おおいた', region: '규슈/오키나와', tourist: '벳푸 온천, 유후인', history: '우사 신궁', spec: '대나무 공예', food: '토리텐', url: 'https://www.discover-oita.com/ko' },
+        { kr: '미야자키', hi: 'みやざき', region: '규슈/오키나와', tourist: '다카치호 협곡', history: '우도 신궁', spec: '휴가나츠', food: '치킨 난반', url: 'https://www.kanko-miyazaki.jp/' },
+        { kr: '가고시마', hi: 'かごしま', region: '규슈/오키나와', tourist: '사쿠라지마, 이부스키 온천', history: '센간엔', spec: '사츠마키리코', food: '흑돼지 샤브샤브', url: 'https://www.kagoshima-kankou.com/kr' },
+        { kr: '오키나와', hi: 'おきなわ', region: '규슈/오키나와', tourist: '츄라우미 수족관, 국제거리', history: '슈리성', spec: '류큐 유리, 시사', food: '오키나와 소바, 고야 참푸르', url: 'https://visitokinawajapan.com/ko/' }
+      ];
+      return { id: idx + 1, kanji, ...baseData[idx] };
+    });
+
+    // --- 4개 주요 섬(홋카이도, 혼슈, 시코쿠, 규슈) 및 바다가 분리된 완벽한 일본 블록 맵 ---
+    const MAP_POSITIONS = {
+      // 홋카이도 (Island) - Y=0~1
+      1: { x: 13, y: 0, w: 2, h: 2, rx: "10" }, 
+      
+      // 도호쿠 (Y=3~)
+      2: { x: 13, y: 3, w: 2, h: 1, rx: "8" }, 
+      5: { x: 13, y: 4, w: 1, h: 1, rx: "4" }, 
+      3: { x: 14, y: 4, w: 1, h: 1, rx: "4" }, 
+      6: { x: 13, y: 5, w: 1, h: 1, rx: "4" }, 
+      4: { x: 14, y: 5, w: 1, h: 1, rx: "4" }, 
+      7: { x: 13, y: 6, w: 2, h: 1, rx: "4" }, 
+
+      // 주부
+      15: { x: 11, y: 6, w: 2, h: 1, rx: "6" }, 
+      16: { x: 10, y: 6, w: 1, h: 1, rx: "4" }, 
+      17: { x: 9,  y: 6, w: 1, h: 1, rx: "8" }, 
+      18: { x: 9,  y: 7, w: 1, h: 1, rx: "4" }, 
+      20: { x: 11, y: 7, w: 1, h: 2, rx: "4" }, 
+      21: { x: 10, y: 7, w: 1, h: 2, rx: "4" }, 
+      19: { x: 11, y: 9, w: 1, h: 1, rx: "4" }, 
+      22: { x: 11, y: 10, w: 2, h: 1, rx: "6" }, 
+      23: { x: 10, y: 9, w: 1, h: 1, rx: "4" }, 
+
+      // 간토
+      10: { x: 12, y: 7, w: 1, h: 1, rx: "4" }, 
+      9: { x: 13, y: 7, w: 1, h: 1, rx: "4" }, 
+      8: { x: 14, y: 7, w: 1, h: 2, rx: "6" }, 
+      11: { x: 12, y: 8, w: 2, h: 1, rx: "4" }, 
+      13: { x: 12, y: 9, w: 2, h: 1, rx: "4" }, 
+      12: { x: 14, y: 9, w: 1, h: 2, rx: "10" }, 
+      14: { x: 13, y: 10, w: 1, h: 1, rx: "6" }, 
+
+      // 간사이
+      25: { x: 9,  y: 8, w: 1, h: 1, rx: "4" }, 
+      26: { x: 8,  y: 7, w: 1, h: 2, rx: "4" }, 
+      28: { x: 7,  y: 7, w: 1, h: 2, rx: "6" }, 
+      27: { x: 7,  y: 9, w: 1, h: 1, rx: "4" }, 
+      29: { x: 8,  y: 9, w: 1, h: 1, rx: "4" }, 
+      24: { x: 9,  y: 9, w: 1, h: 2, rx: "6" }, 
+      30: { x: 7,  y: 10, w: 2, h: 1, rx: "8" }, 
+
+      // 주고쿠
+      31: { x: 6,  y: 7, w: 1, h: 1, rx: "4" }, 
+      32: { x: 5,  y: 7, w: 1, h: 1, rx: "6" }, 
+      33: { x: 6,  y: 8, w: 1, h: 1, rx: "4" }, 
+      34: { x: 5,  y: 8, w: 1, h: 1, rx: "4" }, 
+      35: { x: 4,  y: 8, w: 1, h: 1, rx: "8" }, 
+
+      // 시코쿠 (Island) - 위에 Y=11 빈칸
+      37: { x: 6,  y: 12, w: 1, h: 1, rx: "4" }, 
+      36: { x: 7,  y: 12, w: 1, h: 1, rx: "6" }, 
+      38: { x: 5,  y: 12, w: 1, h: 1, rx: "6" }, 
+      39: { x: 5,  y: 13, w: 3, h: 1, rx: "8" }, 
+
+      // 규슈 (Island) - 오른쪽에 X=3 빈칸 (간몬 해협)
+      40: { x: 2,  y: 10, w: 1, h: 1, rx: "4" }, 
+      41: { x: 1,  y: 10, w: 1, h: 1, rx: "6" }, 
+      42: { x: 0,  y: 10, w: 1, h: 2, rx: "10" }, 
+      44: { x: 3,  y: 10, w: 1, h: 1, rx: "6" }, 
+      43: { x: 1,  y: 11, w: 2, h: 1, rx: "4" }, 
+      45: { x: 3,  y: 11, w: 1, h: 2, rx: "6" }, 
+      46: { x: 1,  y: 12, w: 2, h: 1, rx: "8" }, 
+
+      // 오키나와
+      47: { x: 0,  y: 14, w: 2, h: 1, rx: "10" } 
+    };
+
+    // 8개 지방 구분을 위한 컬러 팔레트 (맞춰진 조각 및 우측 버튼)
+    const RegionColors = {
+      '홋카이도': '#0ea5e9', // sky-500
+      '도호쿠': '#10b981',   // emerald-500
+      '간토': '#84cc16',     // lime-500
+      '주부': '#eab308',     // yellow-500
+      '간사이': '#f97316',   // orange-500
+      '주고쿠': '#ef4444',   // red-500
+      '시코쿠': '#d946ef',   // fuchsia-500
+      '규슈/오키나와': '#a855f7' // purple-500
+    };
+
+    // 안 맞춰진 빈칸일 때 힌트로 보여줄 연한 색상
+    const RegionLightColors = {
+      '홋카이도': '#bae6fd', 
+      '도호쿠': '#a7f3d0',   
+      '간토': '#d9f99d',     
+      '주부': '#fef08a',     
+      '간사이': '#fed7aa',   
+      '주고쿠': '#fecaca',   
+      '시코쿠': '#f5d0fe',   
+      '규슈/오키나와': '#e9d5ff' 
+    };
+
+    // 맞춰진 퍼즐 아래에 깔리는 3D 두께(그림자) 색상
+    const RegionDarkColors = {
+      '홋카이도': '#0284c7', 
+      '도호쿠': '#059669',   
+      '간토': '#65a30d',     
+      '주부': '#ca8a04',     
+      '간사이': '#ea580c',   
+      '주고쿠': '#dc2626',   
+      '시코쿠': '#c026d3',   
+      '규슈/오키나와': '#9333ea' 
+    };
+
+    // --- 히라가나 텍스트 렌더링 함수 (글자 오버플로우 완벽 차단) ---
+    const renderPrefectureText = (pref, pos, isPlaced) => {
+      const text = pref.hi;
+      const len = text.length;
+      const textColor = isPlaced ? "#ffffff" : "#475569";
+      
+      const C = 38; // 1블록 기준 픽셀
+      const blockW = pos.w ? pos.w * C : C;
+      const blockH = pos.h ? pos.h * C : C;
+      const centerX = pos.x * C + blockW / 2;
+      const centerY = pos.y * C + blockH / 2 + 1;
+      
+      const isNarrow = (pos.w || 1) === 1;
+
+      // 칸이 좁은데 글씨가 길면(4자 이상) 무조건 2줄로 나눔
+      if (isNarrow && len >= 4) {
+        const mid = Math.ceil(len / 2);
+        const line1 = text.slice(0, mid);
+        const line2 = text.slice(mid);
+        return (
+          <text
+            className="puzzle-text pointer-events-none select-none"
+            x={centerX}
+            y={centerY}
+            textAnchor="middle"
+            fill={textColor}
+            fontSize="10px"
+            fontWeight="900"
+            style={{ textShadow: isPlaced ? "0px 1px 3px rgba(0,0,0,0.5)" : "none" }}
+          >
+            <tspan x={centerX} dy="-0.45em">{line1}</tspan>
+            <tspan x={centerX} dy="1.15em">{line2}</tspan>
+          </text>
+        );
+      }
+
+      // 1줄로 들어갈 수 있을 때 길이에 따라 폰트 크기 조절
+      let fontSize = "11px";
+      if (isNarrow && len === 3) fontSize = "9px";
+      if (!isNarrow && len >= 5) fontSize = "11px";
+      if (!isNarrow && len < 5) fontSize = "12.5px";
+
+      return (
+        <text
+          className="puzzle-text pointer-events-none select-none"
+          x={centerX}
+          y={centerY}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill={textColor}
+          fontSize={fontSize}
+          fontWeight="900"
+          style={{ textShadow: isPlaced ? "0px 1px 3px rgba(0,0,0,0.5)" : "none" }}
+        >
+          {text}
+        </text>
+      );
+    };
+
+    // --- 내장 3D SVG 지도 컴포넌트 ---
+    const Svg3DJapanMap = ({ placedPieces, selectedPieceId, handleSlotClick, shakeId }) => {
+      const C = 38; // 1블록당 픽셀 사이즈
+      const GAP = 2; // 블록 여백
+      const DEPTH = 6; // 3D 두께
+      
+      const mapWidth = 15 * C;
+      const mapHeight = 15 * C;
+
+      return (
+        <svg 
+          viewBox={`0 0 ${mapWidth} ${mapHeight}`} 
+          className="w-full h-full drop-shadow-xl overflow-visible" 
+          style={{ maxHeight: '600px', maxWidth: '100%' }}
+        >
+          {/* 하단 3D 두께 (그림자) 레이어 */}
+          <g transform={`translate(0, ${DEPTH})`}>
+            {PREFECTURES.map(pref => {
+              const pos = MAP_POSITIONS[pref.id];
+              const isPlaced = placedPieces[pref.id];
+              const baseColor = isPlaced ? RegionDarkColors[pref.region] : "#cbd5e1";
+              
+              return (
+                <rect 
+                  key={`base-${pref.id}`} 
+                  x={pos.x * C + GAP} 
+                  y={pos.y * C + GAP} 
+                  width={pos.w ? pos.w * C - GAP * 2 : C - GAP * 2} 
+                  height={pos.h ? pos.h * C - GAP * 2 : C - GAP * 2} 
+                  fill={baseColor} 
+                  rx={pos.rx || 6} 
+                />
+              );
+            })}
+          </g>
+
+          {/* 상단 퍼즐 및 텍스트 레이어 */}
+          <g>
+            {PREFECTURES.map(pref => {
+              const pos = MAP_POSITIONS[pref.id];
+              const isPlaced = placedPieces[pref.id];
+              const isTarget = !isPlaced && selectedPieceId;
+              const isShaking = shakeId === pref.id;
+
+              const topColor = isPlaced ? RegionColors[pref.region] : RegionLightColors[pref.region];
+              const blockW = pos.w ? pos.w * C : C;
+              const blockH = pos.h ? pos.h * C : C;
+
+              return (
+                <g 
+                  key={`top-${pref.id}`} 
+                  onClick={() => handleSlotClick(pref)}
+                  className={`puzzle-group ${isTarget ? 'targetable' : ''} ${isShaking ? 'animate-shake' : ''}`}
+                  style={{ transformOrigin: `${pos.x * C + blockW/2}px ${pos.y * C + blockH/2}px` }}
+                >
+                  <rect 
+                    className="puzzle-top"
+                    x={pos.x * C + GAP} 
+                    y={pos.y * C + GAP} 
+                    width={blockW - GAP * 2} 
+                    height={blockH - GAP * 2} 
+                    fill={topColor} 
+                    stroke={isPlaced ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.9)"} 
+                    strokeWidth="1.5" 
+                    rx={pos.rx || 6} 
+                  />
+                  {renderPrefectureText(pref, pos, isPlaced)}
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      );
+    };
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('puzzle');
+      const [placedPieces, setPlacedPieces] = useState({});
+      const [selectedPieceId, setSelectedPieceId] = useState(null);
+      const [activeInfo, setActiveInfo] = useState(null);
+      const [shakeId, setShakeId] = useState(null);
+      const [notes, setNotes] = useState('');
+      const [unplacedPieces, setUnplacedPieces] = useState([]);
+
+      const [toastMsg, setToastMsg] = useState('');
+      const [showConfirmReset, setShowConfirmReset] = useState(false);
+
+      useEffect(() => {
+        const shuffled = [...PREFECTURES].sort(() => Math.random() - 0.5);
+        setUnplacedPieces(shuffled);
+        const savedNotes = localStorage.getItem('japanTravelNotes');
+        if (savedNotes) setNotes(savedNotes);
+      }, []);
+
+      const showToast = (msg) => {
+        setToastMsg(msg);
+        setTimeout(() => setToastMsg(''), 3000);
+      };
+
+      const saveNotes = () => {
+        localStorage.setItem('japanTravelNotes', notes);
+        showToast('여행 노트가 성공적으로 저장되었습니다! 🎉');
+      };
+
+      const speakText = (text) => {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = 'ja-JP';
+          utterance.rate = 0.9;
+          window.speechSynthesis.speak(utterance);
+        }
+      };
+
+      const handlePieceSelect = (id) => {
+        if (placedPieces[id]) return;
+        setSelectedPieceId(selectedPieceId === id ? null : id);
+      };
+
+      const handleSlotClick = (prefecture) => {
+        // 이미 맞춘 조각을 다시 클릭하면 상세 정보 창 오픈
+        if (!selectedPieceId) {
+          if (placedPieces[prefecture.id]) {
+            setActiveInfo(prefecture);
+            speakText(prefecture.hi);
+          }
+          return;
+        }
+
+        if (selectedPieceId === prefecture.id) {
+          setPlacedPieces(prev => ({ ...prev, [prefecture.id]: true }));
+          setSelectedPieceId(null);
+          setActiveInfo(prefecture);
+          speakText(prefecture.hi);
+        } else {
+          setShakeId(prefecture.id);
+          setTimeout(() => setShakeId(null), 400);
+        }
+      };
+
+      const executeResetGame = () => {
+        setPlacedPieces({});
+        setSelectedPieceId(null);
+        setActiveInfo(null);
+        setUnplacedPieces([...PREFECTURES].sort(() => Math.random() - 0.5));
+        setShowConfirmReset(false);
+        showToast('퍼즐이 초기화되었습니다!');
+      };
+
+      const progress = Math.round((Object.keys(placedPieces).length / PREFECTURES.length) * 100);
+
+      // --- 공식 홈페이지 구글 검색 최적화 링크 ---
+      const renderLinks = (textString, regionName) => {
+        if (!textString) return null;
+        const items = textString.split(',');
+        return items.map((item, index) => {
+          const trimmedItem = item.trim();
+          const query = encodeURIComponent(`${regionName} ${trimmedItem} 공식 홈페이지`);
+          const searchUrl = `https://www.google.com/search?q=${query}`;
+          
+          return (
+            <React.Fragment key={index}>
+              {index > 0 && <span className="mx-1 text-gray-400">|</span>}
+              <a 
+                href={searchUrl} 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline transition-colors font-bold"
+                title={`${trimmedItem} 공식 정보 검색하기`}
+              >
+                {trimmedItem}
+                <ExternalLink size={12} className="opacity-70" />
+              </a>
+            </React.Fragment>
+          );
+        });
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-50 font-sans flex flex-col items-center w-full relative overflow-x-hidden">
+          
+          {/* 토스트 알림창 */}
+          {toastMsg && (
+            <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-5 py-3 rounded-xl shadow-2xl z-[70] animate-fade-in text-sm font-bold flex items-center gap-2">
+              <CheckCircle size={16} className="text-green-400" />
+              {toastMsg}
+            </div>
+          )}
+
+          {/* 초기화 확인 모달창 */}
+          {showConfirmReset && (
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[60] p-4 animate-fade-in">
+              <div className="bg-white p-6 rounded-2xl shadow-2xl max-w-sm w-full text-center">
+                <h3 className="text-xl font-bold mb-2 text-gray-800">퍼즐 초기화</h3>
+                <p className="text-sm text-gray-500 mb-6">지금까지 맞춘 조각이 모두 지워집니다.<br/>정말 처음부터 다시 시작하시겠습니까?</p>
+                <div className="flex gap-3 justify-center">
+                  <button onClick={() => setShowConfirmReset(false)} className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-gray-700 font-bold transition-colors">취소</button>
+                  <button onClick={executeResetGame} className="px-5 py-2.5 bg-red-500 hover:bg-red-600 rounded-xl text-white font-bold transition-colors shadow-sm">다시하기</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <header className="w-full bg-indigo-600 text-white p-4 shadow-md flex justify-between items-center sticky top-0 z-20">
+            <div className="flex items-center gap-2">
+              <MapIcon size={24} />
+              <h1 className="text-xl md:text-2xl font-bold">일본 도도부현 마스터</h1>
+            </div>
+            <div className="flex gap-2 sm:gap-4">
+              <button onClick={() => setActiveTab('puzzle')} className={`flex items-center gap-1 px-3 py-1.5 rounded-full ${activeTab === 'puzzle' ? 'bg-white text-indigo-600 font-bold shadow-inner' : 'hover:bg-indigo-500'} transition-all`}><Award size={18} /> <span className="hidden sm:inline">퍼즐</span></button>
+              <button onClick={() => setActiveTab('note')} className={`flex items-center gap-1 px-3 py-1.5 rounded-full ${activeTab === 'note' ? 'bg-white text-indigo-600 font-bold shadow-inner' : 'hover:bg-indigo-500'} transition-all`}><BookOpen size={18} /> <span className="hidden sm:inline">여행노트</span></button>
+            </div>
+          </header>
+
+          <main className="w-full max-w-7xl p-4 flex-1 flex flex-col">
+            {activeTab === 'puzzle' ? (
+              <div className="flex flex-col gap-4">
+                <div className="bg-white p-3 rounded-xl shadow-sm flex items-center justify-between border border-gray-100">
+                  <div className="flex-1 mr-4 bg-gray-200 h-3 rounded-full overflow-hidden">
+                    <div className="h-full bg-green-500 transition-all duration-500" style={{ width: `${progress}%` }}></div>
+                  </div>
+                  <span className="font-bold text-sm text-gray-700">{progress}% ({Object.keys(placedPieces).length}/47)</span>
+                  <button onClick={() => setShowConfirmReset(true)} className="ml-4 text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg transition-colors">다시하기</button>
+                </div>
+
+                <div className="flex flex-col lg:flex-row gap-4">
+                  {/* 자체 내장 3D 입체 SVG 지도 영역 */}
+                  <div className="w-full lg:w-2/3 bg-[#f8fafc] p-4 sm:p-6 rounded-xl border border-slate-200 overflow-hidden flex flex-col items-center justify-center relative min-h-[400px]">
+                    <div className="absolute top-4 left-4 bg-white/90 px-3 py-1.5 rounded-lg shadow-sm text-xs font-bold text-slate-700 z-10 flex items-center gap-2 backdrop-blur-sm border border-slate-200">
+                      <MapIcon size={14} /> 공식 블록형 입체 지도
+                    </div>
+                    
+                    {/* SVG 지도 렌더링 */}
+                    <Svg3DJapanMap 
+                      placedPieces={placedPieces}
+                      selectedPieceId={selectedPieceId}
+                      handleSlotClick={handleSlotClick}
+                      shakeId={shakeId}
+                    />
+                  </div>
+
+                  <div className="w-full lg:w-1/3 bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col h-[300px] lg:h-[700px]">
+                    <h2 className="font-bold text-gray-700 mb-3 shrink-0 flex items-center gap-2">
+                      <span className="bg-indigo-100 text-indigo-700 p-1 rounded"><Award size={16}/></span> 
+                      퍼즐 조각 선택
+                    </h2>
+                    <div className="flex flex-wrap gap-2 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-dashed border-slate-300 flex-1 content-start custom-scrollbar">
+                      {unplacedPieces.map(pref => {
+                        if (placedPieces[pref.id]) return null;
+                        const isSelected = selectedPieceId === pref.id;
+                        
+                        return (
+                          <button 
+                            key={pref.id} 
+                            onClick={() => handlePieceSelect(pref.id)} 
+                            className={`px-3 py-2 text-xs sm:text-sm rounded-lg font-bold shadow-sm transition-all border ${isSelected ? 'bg-indigo-500 text-white border-indigo-600 scale-105 ring-2 ring-indigo-300 ring-offset-1' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100 hover:-translate-y-0.5'}`}
+                          >
+                            {pref.kr}
+                          </button>
+                        );
+                      })}
+                      {Object.keys(placedPieces).length === PREFECTURES.length && (
+                        <div className="w-full flex flex-col items-center justify-center py-8 text-green-600 animate-fade-in">
+                           <Award size={40} className="mb-2 text-yellow-400 drop-shadow-sm" />
+                           <p className="font-bold text-lg mt-2">일본 전국 지도를 완성했습니다!</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col h-[calc(100vh-140px)] relative">
+                <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
+                  <h2 className="text-xl font-bold flex items-center gap-2 text-gray-800"><Edit3 className="text-indigo-600" /> 나만의 여행 노트</h2>
+                </div>
+                <textarea 
+                  value={notes} 
+                  onChange={(e) => setNotes(e.target.value)} 
+                  className="w-full flex-1 p-4 border border-gray-200 rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-700 leading-relaxed custom-scrollbar" 
+                  placeholder="배운 내용이나 일본 여행에서 가보고 싶은 곳들을 자유롭게 기록해보세요."
+                ></textarea>
+                <button onClick={saveNotes} className="self-end mt-4 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold hover:bg-indigo-700 text-sm shadow-sm transition-colors flex items-center gap-2">
+                  <Save size={16} /> 저장하기
+                </button>
+              </div>
+            )}
+          </main>
+
+          {/* 팝업 모달창 (상세정보 및 외부 링크) */}
+          {activeInfo && (
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+              <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
+                
+                {/* 상단 헤더 - 지역 고유 색상 반영 */}
+                <div 
+                  className="p-5 flex justify-between items-start text-white border-none" 
+                  style={{ backgroundColor: RegionColors[activeInfo.region] || '#475569' }}
+                >
+                  <div>
+                    <span className="text-xs bg-black/20 px-2 py-1 rounded font-bold">{activeInfo.region} 지방</span>
+                    <h2 className="text-2xl font-extrabold flex items-center gap-2 mt-2">{activeInfo.kr} <span className="text-lg opacity-90">({activeInfo.hi})</span></h2>
+                  </div>
+                  <button onClick={() => setActiveInfo(null)} className="p-1.5 bg-black/10 hover:bg-black/20 rounded-full text-white transition-colors"><X size={20} /></button>
+                </div>
+                
+                <div className="p-5 space-y-4 overflow-y-auto flex-1 text-sm text-gray-700 custom-scrollbar">
+                  
+                  {/* 공식 관광청 버튼 (최상단) */}
+                  {activeInfo.url && (
+                    <div className="mb-2">
+                      <a 
+                        href={activeInfo.url} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="w-full py-4 bg-green-500 hover:bg-green-600 text-white rounded-xl text-base font-extrabold border border-green-600 transition-colors flex items-center justify-center gap-2 shadow-lg"
+                      >
+                        <MapIcon size={20} />
+                        {activeInfo.kr} 공식 관광청 웹사이트
+                        <ExternalLink size={18} className="ml-1 opacity-90" />
+                      </a>
+                    </div>
+                  )}
+
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-2">
+                    <p className="text-xs font-bold text-slate-500 mb-4 bg-white p-2 rounded text-center border border-slate-100">👇 아래 항목을 클릭하면 상세 정보를 검색합니다</p>
+                    
+                    <div className="space-y-5">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-blue-800 font-bold mb-1.5 border-b border-blue-100 pb-1">
+                          <MapIcon size={16} /> 관광지
+                        </div>
+                        <div className="pl-3 font-medium flex flex-wrap gap-x-2 gap-y-1.5 items-center">
+                          {renderLinks(activeInfo.tourist, activeInfo.kr)}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center gap-1.5 text-amber-700 font-bold mb-1.5 border-b border-amber-100 pb-1">
+                          <BookOpen size={16} /> 역사지
+                        </div>
+                        <div className="pl-3 font-medium flex flex-wrap gap-x-2 gap-y-1.5 items-center">
+                          {renderLinks(activeInfo.history, activeInfo.kr)}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center gap-1.5 text-red-700 font-bold mb-1.5 border-b border-red-100 pb-1">
+                          <Info size={16} /> 특산품 & 맛집
+                        </div>
+                        <div className="pl-3 font-medium flex flex-wrap gap-x-2 gap-y-1.5 items-center">
+                          {renderLinks(activeInfo.spec + ", " + activeInfo.food, activeInfo.kr)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="p-4 bg-gray-50 border-t border-gray-200 text-center shrink-0">
+                  <button onClick={() => setActiveInfo(null)} className="w-full py-3.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-sm text-base">
+                    계속 퍼즐 맞추기
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
